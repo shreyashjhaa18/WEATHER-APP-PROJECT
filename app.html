@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Station — Weather Instrument</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#14232A;
+    --ink-soft:#2A3D45;
+    --paper:#F3EEE1;
+    --paper-dim:#E7E0CE;
+    --brass:#C99A4B;
+    --brass-dim:#8C6C34;
+    --steel:#4C7A8C;
+    --rust:#B4472B;
+    --sage:#7A8B6F;
+    --line: rgba(243,238,225,0.14);
+    --radius: 4px;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; }
+  body{
+    margin:0;
+    background:
+      radial-gradient(1200px 600px at 20% -10%, rgba(76,122,140,0.18), transparent 60%),
+      var(--ink);
+    color:var(--paper);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    padding:32px 20px 60px;
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration:0.01ms !important; transition-duration:0.01ms !important; }
+  }
+
+  .wrap{ max-width:920px; margin:0 auto; }
+
+  /* ---- Header / masthead ---- */
+  header{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:16px;
+    border-bottom:1px solid var(--line);
+    padding-bottom:18px;
+    margin-bottom:28px;
+  }
+  .brand{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:22px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  .brand .dot{
+    width:8px;height:8px;border-radius:50%;
+    background:var(--brass);
+    box-shadow:0 0 0 3px rgba(201,154,75,0.18);
+  }
+  .brand small{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    letter-spacing:0.08em;
+    color:var(--steel);
+    text-transform:none;
+    font-weight:500;
+  }
+
+  form.search{
+    display:flex;
+    gap:0;
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    overflow:hidden;
+    background:rgba(0,0,0,0.15);
+  }
+  form.search input{
+    background:transparent;
+    border:none;
+    outline:none;
+    color:var(--paper);
+    font-family:'IBM Plex Mono',monospace;
+    font-size:13px;
+    padding:11px 14px;
+    width:200px;
+  }
+  form.search input::placeholder{ color:rgba(243,238,225,0.4); }
+  form.search input:focus{ background:rgba(201,154,75,0.08); }
+  form.search button{
+    border:none;
+    background:var(--brass);
+    color:var(--ink);
+    font-family:'IBM Plex Mono',monospace;
+    font-weight:600;
+    font-size:12px;
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    padding:0 18px;
+    cursor:pointer;
+  }
+  form.search button:hover{ background:#DBAE63; }
+  form.search button:focus-visible, input:focus-visible{
+    outline:2px solid var(--paper);
+    outline-offset:-2px;
+  }
+
+  .unit-toggle{
+    display:flex;
+    align-items:center;
+    gap:2px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    margin-left:12px;
+  }
+  .unit-toggle button{
+    background:transparent;
+    border:1px solid var(--line);
+    color:rgba(243,238,225,0.55);
+    padding:10px 12px;
+    cursor:pointer;
+  }
+  .unit-toggle button:first-child{ border-radius:var(--radius) 0 0 var(--radius); border-right:none; }
+  .unit-toggle button:last-child{ border-radius:0 var(--radius) var(--radius) 0; }
+  .unit-toggle button.active{ background:var(--brass); color:var(--ink); border-color:var(--brass); font-weight:600; }
+  .unit-toggle button:focus-visible{ outline:2px solid var(--paper); outline-offset:2px; }
+
+  .controls-row{ display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+
+  /* ---- Status line ---- */
+  #status{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    color:var(--steel);
+    min-height:18px;
+    margin-bottom:18px;
+    letter-spacing:0.02em;
+  }
+  #status.error{ color:var(--rust); }
+
+  /* ---- Main panel ---- */
+  .panel{
+    display:none;
+    grid-template-columns:220px 1fr;
+    gap:36px;
+    align-items:center;
+    border:1px solid var(--line);
+    border-radius:8px;
+    padding:32px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);
+    margin-bottom:34px;
+  }
+  .panel.show{ display:grid; }
+
+  /* Signature dial gauge */
+  .gauge-wrap{ position:relative; width:220px; height:220px; }
+  .gauge-wrap svg{ width:100%; height:100%; }
+  .needle{
+    transform-origin:100px 100px;
+    transition:transform 1.1s cubic-bezier(.34,1.4,.4,1);
+  }
+  .gauge-readout{
+    position:absolute; inset:0;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    top:58%;
+  }
+  .gauge-readout .temp{
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:700;
+    font-size:34px;
+    line-height:1;
+  }
+  .gauge-readout .unit{ font-size:16px; color:var(--brass); }
+  .gauge-readout .label{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:rgba(243,238,225,0.5);
+    margin-top:4px;
+  }
+
+  .readings{ min-width:0; }
+  .place-line{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:24px;
+    font-weight:600;
+    margin:0 0 4px;
+  }
+  .cond-line{
+    display:flex; align-items:center; gap:10px;
+    color:var(--paper);
+    font-size:15px;
+    margin-bottom:20px;
+    color:rgba(243,238,225,0.75);
+  }
+  .cond-line svg{ width:22px; height:22px; flex:none; color:var(--brass); }
+
+  .stat-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit, minmax(120px,1fr));
+    gap:1px;
+    background:var(--line);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    overflow:hidden;
+  }
+  .stat{
+    background:var(--ink);
+    padding:12px 14px;
+  }
+  .stat .k{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:rgba(243,238,225,0.45);
+    margin-bottom:6px;
+  }
+  .stat .v{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:16px;
+    font-weight:500;
+    color:var(--paper);
+  }
+  .stat .v em{ color:var(--sage); font-style:normal; }
+
+  /* ---- Forecast tape ---- */
+  .tape-label{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:rgba(243,238,225,0.45);
+    margin-bottom:10px;
+    display:none;
+  }
+  .tape-label.show{ display:block; }
+  .tape{
+    display:none;
+    grid-template-columns:repeat(5,1fr);
+    border:1px solid var(--line);
+    border-radius:8px;
+    overflow:hidden;
+  }
+  .tape.show{ display:grid; }
+  .tape-day{
+    padding:18px 12px;
+    text-align:center;
+    border-right:1px dashed var(--line);
+    background:rgba(255,255,255,0.015);
+  }
+  .tape-day:last-child{ border-right:none; }
+  .tape-day .d{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:rgba(243,238,225,0.55);
+    margin-bottom:10px;
+  }
+  .tape-day svg{ width:26px; height:26px; color:var(--steel); margin-bottom:10px; }
+  .tape-day .range{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:13px;
+  }
+  .tape-day .range .hi{ color:var(--rust); font-weight:600; }
+  .tape-day .range .lo{ color:var(--steel); }
+  .tape-day .rain{
+    margin-top:8px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    color:var(--sage);
+  }
+
+  /* Empty state */
+  .empty{
+    border:1px dashed var(--line);
+    border-radius:8px;
+    padding:60px 20px;
+    text-align:center;
+    color:rgba(243,238,225,0.4);
+    font-family:'IBM Plex Mono',monospace;
+    font-size:13px;
+  }
+  .empty.hide{ display:none; }
+
+  footer{
+    margin-top:40px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    color:rgba(243,238,225,0.3);
+    text-align:center;
+  }
+
+  @media (max-width:640px){
+    .panel{ grid-template-columns:1fr; text-align:center; padding:24px; }
+    .gauge-wrap{ margin:0 auto; }
+    .cond-line{ justify-content:center; }
+    .tape{ grid-template-columns:repeat(2,1fr); }
+    .tape-day{ border-bottom:1px dashed var(--line); }
+    form.search input{ width:140px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand"><span class="dot"></span>Station<small>WEATHER INSTRUMENT · NO KEY REQUIRED</small></div>
+    <div class="controls-row">
+      <form class="search" id="searchForm">
+        <input id="cityInput" type="text" placeholder="Enter a city…" autocomplete="off" />
+        <button type="submit">Read</button>
+      </form>
+      <div class="unit-toggle" role="group" aria-label="Temperature units">
+        <button id="unitC" class="active" type="button">°C</button>
+        <button id="unitF" type="button">°F</button>
+      </div>
+    </div>
+  </header>
+
+  <div id="status"></div>
+
+  <div class="panel" id="panel">
+    <div class="gauge-wrap">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <circle cx="100" cy="100" r="92" fill="none" stroke="rgba(243,238,225,0.08)" stroke-width="1"/>
+        <circle cx="100" cy="100" r="78" fill="none" stroke="var(--line)" stroke-width="1"/>
+        <g id="ticks" stroke="rgba(243,238,225,0.35)" stroke-width="1.5"></g>
+        <g id="tickLabels" fill="rgba(243,238,225,0.4)" font-family="IBM Plex Mono, monospace" font-size="8"></g>
+        <line id="needle" class="needle" x1="100" y1="100" x2="100" y2="34" stroke="var(--brass)" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="100" cy="100" r="6" fill="var(--brass)"/>
+        <circle cx="100" cy="100" r="2.5" fill="var(--ink)"/>
+      </svg>
+      <div class="gauge-readout">
+        <div class="temp"><span id="tempVal">--</span><span class="unit" id="tempUnit">°C</span></div>
+        <div class="label">Current Reading</div>
+      </div>
+    </div>
+
+    <div class="readings">
+      <p class="place-line" id="placeLine">—</p>
+      <div class="cond-line" id="condLine"></div>
+      <div class="stat-grid">
+        <div class="stat"><div class="k">Feels like</div><div class="v" id="feelsVal">—</div></div>
+        <div class="stat"><div class="k">Humidity</div><div class="v" id="humidityVal">—</div></div>
+        <div class="stat"><div class="k">Wind</div><div class="v" id="windVal">—</div></div>
+        <div class="stat"><div class="k">As of</div><div class="v" id="asOfVal">—</div></div>
+      </div>
+    </div>
+  </div>
+
+  <p class="tape-label" id="tapeLabel">5-Day Forecast Tape</p>
+  <div class="tape" id="tape"></div>
+
+  <div class="empty" id="emptyState">Enter a city above to take a reading.</div>
+
+  <footer>Data via Open-Meteo · geocoding + forecast, updated on request</footer>
+</div>
+
+<script>
+const WEATHER_CODES = {
+  0:["Clear sky","sun"],1:["Mainly clear","sun"],2:["Partly cloudy","cloud-sun"],3:["Overcast","cloud"],
+  45:["Fog","fog"],48:["Rime fog","fog"],
+  51:["Light drizzle","rain"],53:["Drizzle","rain"],55:["Dense drizzle","rain"],
+  56:["Freezing drizzle","rain"],57:["Freezing drizzle","rain"],
+  61:["Slight rain","rain"],63:["Rain","rain"],65:["Heavy rain","rain"],
+  66:["Freezing rain","rain"],67:["Heavy freezing rain","rain"],
+  71:["Slight snow","snow"],73:["Snow","snow"],75:["Heavy snow","snow"],77:["Snow grains","snow"],
+  80:["Rain showers","rain"],81:["Rain showers","rain"],82:["Violent showers","storm"],
+  85:["Snow showers","snow"],86:["Heavy snow showers","snow"],
+  95:["Thunderstorm","storm"],96:["Thunderstorm, hail","storm"],99:["Severe thunderstorm","storm"]
+};
+
+const ICONS = {
+  sun: `<circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="1.6"/><g stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="12" y1="1.5" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22.5"/><line x1="1.5" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22.5" y2="12"/><line x1="4.4" y1="4.4" x2="6.1" y2="6.1"/><line x1="17.9" y1="17.9" x2="19.6" y2="19.6"/><line x1="4.4" y1="19.6" x2="6.1" y2="17.9"/><line x1="17.9" y1="6.1" x2="19.6" y2="4.4"/></g>`,
+  "cloud-sun": `<circle cx="8" cy="9" r="3.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6 20h11a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7.2 14.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`,
+  cloud: `<path d="M6 19h12a4.2 4.2 0 0 0 .5-8.37A6 6 0 0 0 6.87 12.4 4 4 0 0 0 6 19Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>`,
+  fog: `<g stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="4" y1="9" x2="20" y2="9"/><line x1="2.5" y1="13.5" x2="21.5" y2="13.5"/><line x1="5" y1="18" x2="19" y2="18"/></g>`,
+  rain: `<path d="M6 14h12a4.2 4.2 0 0 0 .3-8.38A6 6 0 0 0 6.9 7.4 4 4 0 0 0 6 14Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><g stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="8" y1="18" x2="7" y2="21.5"/><line x1="12.5" y1="18" x2="11.5" y2="21.5"/><line x1="17" y1="18" x2="16" y2="21.5"/></g>`,
+  snow: `<path d="M6 13h12a4.2 4.2 0 0 0 .3-8.38A6 6 0 0 0 6.9 6.4 4 4 0 0 0 6 13Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><g stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="8" y1="17.5" x2="8" y2="21.5"/><line x1="6.2" y1="19.5" x2="9.8" y2="19.5"/><line x1="16" y1="17.5" x2="16" y2="21.5"/><line x1="14.2" y1="19.5" x2="17.8" y2="19.5"/></g>`,
+  storm: `<path d="M6 12h12a4.2 4.2 0 0 0 .3-8.38A6 6 0 0 0 6.9 5.4 4 4 0 0 0 6 12Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M13 12l-3 5h3l-2 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`
+};
+
+function iconSvg(name, extra=''){
+  return `<svg viewBox="0 0 24 24" ${extra}>${ICONS[name] || ICONS.cloud}</svg>`;
+}
+
+let units = 'metric'; // metric | imperial
+let lastPlace = null, lastWeather = null;
+
+const els = {
+  form: document.getElementById('searchForm'),
+  input: document.getElementById('cityInput'),
+  status: document.getElementById('status'),
+  panel: document.getElementById('panel'),
+  empty: document.getElementById('emptyState'),
+  tape: document.getElementById('tape'),
+  tapeLabel: document.getElementById('tapeLabel'),
+  unitC: document.getElementById('unitC'),
+  unitF: document.getElementById('unitF'),
+  needle: document.getElementById('needle'),
+  ticks: document.getElementById('ticks'),
+  tickLabels: document.getElementById('tickLabels'),
+  tempVal: document.getElementById('tempVal'),
+  tempUnit: document.getElementById('tempUnit'),
+  placeLine: document.getElementById('placeLine'),
+  condLine: document.getElementById('condLine'),
+  feelsVal: document.getElementById('feelsVal'),
+  humidityVal: document.getElementById('humidityVal'),
+  windVal: document.getElementById('windVal'),
+  asOfVal: document.getElementById('asOfVal'),
+};
+
+// Build gauge tick marks once: range -20 to 45 across a 240deg arc (from -210deg to 30deg... we'll use -120 to 120)
+const GAUGE_MIN = -20, GAUGE_MAX = 45;
+const ANGLE_MIN = -125, ANGLE_MAX = 125; // degrees, 0 = pointing up
+
+function buildTicks(){
+  const step = 5;
+  let ticksHtml = '', labelsHtml = '';
+  for(let t = GAUGE_MIN; t <= GAUGE_MAX; t += step){
+    const frac = (t - GAUGE_MIN) / (GAUGE_MAX - GAUGE_MIN);
+    const angle = ANGLE_MIN + frac * (ANGLE_MAX - ANGLE_MIN);
+    const rad = (angle - 90) * Math.PI/180;
+    const isMajor = (t % 10 === 0);
+    const rOuter = 78, rInner = isMajor ? 68 : 72;
+    const x1 = 100 + rOuter*Math.cos(rad), y1 = 100 + rOuter*Math.sin(rad);
+    const x2 = 100 + rInner*Math.cos(rad), y2 = 100 + rInner*Math.sin(rad);
+    ticksHtml += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke-width="${isMajor?2:1}"/>`;
+    if(isMajor){
+      const rLabel = 58;
+      const lx = 100 + rLabel*Math.cos(rad), ly = 100 + rLabel*Math.sin(rad);
+      labelsHtml += `<text x="${lx.toFixed(1)}" y="${(ly+2.5).toFixed(1)}" text-anchor="middle">${t}</text>`;
+    }
+  }
+  els.ticks.innerHTML = ticksHtml;
+  els.tickLabels.innerHTML = labelsHtml;
+}
+buildTicks();
+
+function setNeedle(tempC){
+  const clamped = Math.max(GAUGE_MIN, Math.min(GAUGE_MAX, tempC));
+  const frac = (clamped - GAUGE_MIN) / (GAUGE_MAX - GAUGE_MIN);
+  const angle = ANGLE_MIN + frac * (ANGLE_MAX - ANGLE_MIN);
+  els.needle.style.transform = `rotate(${angle}deg)`;
+}
+
+function setStatus(msg, isError=false){
+  els.status.textContent = msg;
+  els.status.classList.toggle('error', isError);
+}
+
+function toDisplayTemp(c){
+  return units === 'imperial' ? (c*9/5+32) : c;
+}
+function tempSymbol(){ return units === 'imperial' ? '°F' : '°C'; }
+function speedLabel(kmh){
+  if(units === 'imperial') return `${(kmh*0.621371).toFixed(1)} mph`;
+  return `${kmh.toFixed(1)} km/h`;
+}
+
+async function geocode(city){
+  const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`;
+  const r = await fetch(url);
+  if(!r.ok) throw new Error('geocoding service unreachable');
+  const data = await r.json();
+  if(!data.results || !data.results.length) return null;
+  const p = data.results[0];
+  return { name:p.name, country:p.country, admin1:p.admin1, latitude:p.latitude, longitude:p.longitude, timezone:p.timezone };
+}
+
+async function fetchWeather(lat, lon, timezone){
+  const params = new URLSearchParams({
+    latitude: lat, longitude: lon,
+    current: 'temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m',
+    daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+    temperature_unit: 'celsius', wind_speed_unit: 'kmh',
+    timezone: timezone || 'auto', forecast_days: 5
+  });
+  const r = await fetch(`https://api.open-meteo.com/v1/forecast?${params.toString()}`);
+  if(!r.ok) throw new Error('forecast service unreachable');
+  return r.json();
+}
+
+function render(){
+  if(!lastPlace || !lastWeather) return;
+  const cur = lastWeather.current, daily = lastWeather.daily;
+  const [desc, icon] = WEATHER_CODES[cur.weather_code] || ['Unknown','cloud'];
+
+  els.tempVal.textContent = Math.round(toDisplayTemp(cur.temperature_2m));
+  els.tempUnit.textContent = tempSymbol();
+  setNeedle(cur.temperature_2m);
+
+  let loc = lastPlace.name;
+  if(lastPlace.admin1) loc += `, ${lastPlace.admin1}`;
+  if(lastPlace.country) loc += `, ${lastPlace.country}`;
+  els.placeLine.textContent = loc;
+  els.condLine.innerHTML = `${iconSvg(icon)}<span>${desc}</span>`;
+
+  els.feelsVal.innerHTML = `${Math.round(toDisplayTemp(cur.apparent_temperature))}${tempSymbol()}`;
+  els.humidityVal.innerHTML = `<em>${cur.relative_humidity_2m}%</em>`;
+  els.windVal.textContent = speedLabel(cur.wind_speed_10m);
+  const d = new Date(cur.time);
+  els.asOfVal.textContent = isNaN(d) ? cur.time : d.toLocaleString(undefined,{hour:'2-digit',minute:'2-digit',month:'short',day:'numeric'});
+
+  let tapeHtml = '';
+  for(let i=0;i<daily.time.length;i++){
+    const dt = new Date(daily.time[i]);
+    const dayName = dt.toLocaleDateString(undefined,{weekday:'short', day:'numeric'});
+    const [dsc, ic] = WEATHER_CODES[daily.weather_code[i]] || ['Unknown','cloud'];
+    const hi = Math.round(toDisplayTemp(daily.temperature_2m_max[i]));
+    const lo = Math.round(toDisplayTemp(daily.temperature_2m_min[i]));
+    const rain = daily.precipitation_probability_max[i];
+    tapeHtml += `<div class="tape-day">
+      <div class="d">${dayName}</div>
+      ${iconSvg(ic)}
+      <div class="range"><span class="hi">${hi}°</span> <span class="lo">${lo}°</span></div>
+      <div class="rain">${rain}% rain</div>
+    </div>`;
+  }
+  els.tape.innerHTML = tapeHtml;
+
+  els.panel.classList.add('show');
+  els.tape.classList.add('show');
+  els.tapeLabel.classList.add('show');
+  els.empty.classList.add('hide');
+}
+
+async function runSearch(city){
+  if(!city){ setStatus('Enter a city name first.', true); return; }
+  setStatus('Taking a reading…');
+  try{
+    const place = await geocode(city);
+    if(!place){ setStatus(`No reading for "${city}". Check the spelling and try again.`, true); return; }
+    const weather = await fetchWeather(place.latitude, place.longitude, place.timezone);
+    lastPlace = place; lastWeather = weather;
+    render();
+    setStatus(`Last reading: ${place.name}${place.country ? ', '+place.country : ''}`);
+  }catch(err){
+    setStatus(`Instrument error: ${err.message}`, true);
+  }
+}
+
+els.form.addEventListener('submit', e=>{
+  e.preventDefault();
+  runSearch(els.input.value.trim());
+});
+
+els.unitC.addEventListener('click', ()=>{
+  if(units==='metric') return;
+  units='metric';
+  els.unitC.classList.add('active'); els.unitF.classList.remove('active');
+  render();
+});
+els.unitF.addEventListener('click', ()=>{
+  if(units==='imperial') return;
+  units='imperial';
+  els.unitF.classList.add('active'); els.unitC.classList.remove('active');
+  render();
+});
+</script>
+</body>
+</html>
